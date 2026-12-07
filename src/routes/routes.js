@@ -1,15 +1,8 @@
 
-
 import { usuarioRoutes } from "./usuarioRoutes.js";
+import { roupasRoutes } from "./roupasRoutes.js";
 
-function responderJSON(res, status, dados) {
-
-    res.writeHead(status, {
-        "Content-Type": "application/json; charset=utf-8"
-    });
-
-    return res.end(JSON.stringify(dados));
-}
+import { responderJSON } from "../utils/responder.js";
 
 
 export async function routes(req, res) {
@@ -21,9 +14,6 @@ export async function routes(req, res) {
 
     try {
 
-        // =====================================
-        // ROTAS DE USUÁRIO
-        // =====================================
 
         const usuarioAtendido = await usuarioRoutes(req, res, url);
 
@@ -32,36 +22,14 @@ export async function routes(req, res) {
         }
 
 
-        // =====================================
-        // ROTAS DE ROUPAS
-        // =====================================
 
-        if (
-            req.method === "GET" &&
-            url.pathname === "/api/roupas"
-        ) {
+        const roupasAtendidas = await roupasRoutes(req, res, url);
 
-            return responderJSON(res, 501, {
-                sucesso: false,
-                mensagem: "Listagem de roupas ainda não implementada."
-            });
-        }
-
-        if (
-            req.method === "POST" &&
-            url.pathname === "/api/roupas"
-        ) {
-
-            return responderJSON(res, 501, {
-                sucesso: false,
-                mensagem: "Cadastro de roupas ainda não implementado."
-            });
+        if (roupasAtendidas) {
+            return;
         }
 
 
-        // =====================================
-        // ROTAS DE LOOKS
-        // =====================================
 
         if (
             req.method === "GET" &&
@@ -86,9 +54,6 @@ export async function routes(req, res) {
         }
 
 
-        // =====================================
-        // ROTAS DE CATEGORIAS
-        // =====================================
 
         if (
             req.method === "GET" &&
@@ -101,10 +66,6 @@ export async function routes(req, res) {
             });
         }
 
-
-        // =====================================
-        // ROTA NÃO ENCONTRADA
-        // =====================================
 
         return responderJSON(res, 404, {
             sucesso: false,
@@ -119,7 +80,6 @@ export async function routes(req, res) {
             return;
         }
 
-        // Erros de validação e tamanho do corpo
         if (erro.status === 400 || erro.status === 413) {
 
             return responderJSON(res, erro.status, {
@@ -128,7 +88,6 @@ export async function routes(req, res) {
             });
         }
 
-        // Registro duplicado no banco de dados
         if (erro.code === "ER_DUP_ENTRY") {
 
             return responderJSON(res, 409, {
@@ -137,10 +96,10 @@ export async function routes(req, res) {
             });
         }
 
-        // Erro interno
         return responderJSON(res, 500, {
             sucesso: false,
             mensagem: "Erro interno no servidor."
         });
     }
 }
+

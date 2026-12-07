@@ -1,13 +1,6 @@
 
-import { pool } from "../database/db.js";
-import bcrypt from "bcrypt";
-import { randomUUID } from "node:crypto";
 
-const sessoes = new Map();
-
-const TEMPO_SESSAO = 24 * 60 * 60 * 1000;
-const COOKIE_SESSAO = "melhoreskits_session";
-
+import { usuarioRoutes } from "./usuarioRoutes.js";
 
 function responderJSON(res, status, dados) {
 
@@ -19,121 +12,6 @@ function responderJSON(res, status, dados) {
 }
 
 
-async function receberJSON(req) {
-
-    let corpo = "";
-
-    for await (const parte of req) {
-
-        corpo += parte;
-
-        if (Buffer.byteLength(corpo, "utf8") > 1_000_000) {
-            const erro = new Error("Corpo da requisição muito grande.");
-            erro.status = 413;
-            throw erro;
-        }
-    }
-
-    try {
-
-        const dados = JSON.parse(corpo);
-
-        if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
-            const erro = new Error("Formato JSON inválido.");
-            erro.status = 400;
-            throw erro;
-        }
-
-        return dados;
-
-    } catch (erro) {
-
-        if (erro.status) throw erro;
-
-        const erroJSON = new Error("JSON inválido.");
-        erroJSON.status = 400;
-        throw erroJSON;
-    }
-}
-
-
-function lerCookie(req, nome) {
-
-    const cookies = req.headers.cookie || "";
-
-    const lista = cookies.split(";");
-
-    for (const item of lista) {
-
-        const [chave, ...valor] = item.trim().split("=");
-
-        if (chave === nome) {
-            return valor.join("=");
-        }
-    }
-
-    return null;
-}
-
-
-function criarSessao(res, usuarioId) {
-
-    const token = randomUUID();
-
-    sessoes.set(token, {
-        usuarioId,
-        expiracao: Date.now() + TEMPO_SESSAO
-    });
-
-    res.setHeader(
-        "Set-Cookie",
-        `${COOKIE_SESSAO}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400`
-    );
-}
-
-
-function obterUsuarioId(req) {
-
-    const token = lerCookie(req, COOKIE_SESSAO);
-
-    if (!token) {
-        return null;
-    }
-
-    const sessao = sessoes.get(token);
-
-    if (!sessao) {
-        return null;
-    }
-
-    if (Date.now() > sessao.expiracao) {
-
-        sessoes.delete(token);
-
-        return null;
-    }
-
-    return sessao.usuarioId;
-}
-
-
-function exigirLogin(req, res) {
-
-    const usuarioId = obterUsuarioId(req);
-
-    if (!usuarioId) {
-
-        responderJSON(res, 401, {
-            sucesso: false,
-            mensagem: "Você precisa estar autenticado."
-        });
-
-        return null;
-    }
-
-    return usuarioId;
-}
-
 export async function routes(req, res) {
 
     const url = new URL(
@@ -143,277 +21,20 @@ export async function routes(req, res) {
 
     try {
 
+        // =====================================
+        // ROTAS DE USUÁRIO
+        // =====================================
 
-        if (
-            req.method === "POST" &&
-            url.pathname === "/api/usuarios"
-        ) {
+        const usuarioAtendido = await usuarioRoutes(req, res, url);
 
-            const { nome, email, senha } = await receberJSON(req);
-
-            if (
-                typeof nome !== "string" ||
-                typeof email !== "string" ||
-                typeof senha !== "string" ||
-                !nome.trim() ||
-                !email.trim() ||
-                !senha
-            ) {
-
-                return responderJSON(res, 400, {
-                    sucesso: false,
-                    mensagem: "Preencha todos os campos corretamente."
-                });
-            }
-
-            const nomeFinal = nome.trim();
-            const emailFinal = email.trim().toLowerCase();
-
-            if (nomeFinal.length > 100) {
-                return responderJSON(res, 400, {
-                    sucesso: false,
-                    mensagem: "O nome deve ter no máximo 100 caracteres."
-                });
-            }
-
-            if (
-                emailFinal.length > 150 ||
-                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailFinal)
-            ) {
-
-                return responderJSON(res, 400, {
-                    sucesso: false,
-                    mensagem: "Informe um email válido."
-                });
-            }
-
-            if (senha.length < 6 || senha.length > 72) {
-
-                return responderJSON(res, 400, {
-                    sucesso: false,
-                    mensagem: "A senha deve ter entre 6 e 72 caracteres."
-                });
-            }
-
-
-            const [usuariosExistentes] = await pool.execute(
-                `SELECT id FROM usuario WHERE email = ?`,
-                [emailFinal]
-            );
-
-            if (usuariosExistentes.length > 0) {
-
-                return responderJSON(res, 409, {
-                    sucesso: false,
-                    mensagem: "Este email já está cadastrado."
-                });
-            }
-
-
-            const senhaHash = await bcrypt.hash(senha, 10);
-
-
-            const [resultado] = await pool.execute(
-                `INSERT INTO usuario (nome, email, senha)
-                 VALUES (?, ?, ?)`,
-                [nomeFinal, emailFinal, senhaHash]
-            );
-
-            return responderJSON(res, 201, {
-                sucesso: true,
-                mensagem: "Usuário cadastrado com sucesso!",
-
-                usuario: {
-                    id: resultado.insertId,
-                    nome: nomeFinal,
-                    email: emailFinal
-                }
-            });
-        }
-
-        if (
-            req.method === "POST" &&
-            url.pathname === "/api/login"
-        ) {
-
-            const { email, senha } = await receberJSON(req);
-
-            if (
-                typeof email !== "string" ||
-                typeof senha !== "string" ||
-                !email.trim() ||
-                !senha
-            ) {
-
-                return responderJSON(res, 400, {
-                    sucesso: false,
-                    mensagem: "Informe email e senha."
-                });
-            }
-
-            const emailFinal = email.trim().toLowerCase();
-
-
-            const [usuarios] = await pool.execute(
-                `SELECT id, nome, email, senha
-                 FROM usuario
-                 WHERE email = ?`,
-                [emailFinal]
-            );
-
-            if (usuarios.length === 0) {
-
-                return responderJSON(res, 401, {
-                    sucesso: false,
-                    mensagem: "Email ou senha incorretos."
-                });
-            }
-
-            const usuario = usuarios[0];
-
-
-
-            const senhaValida = await bcrypt.compare(
-                senha,
-                usuario.senha
-            );
-
-            if (!senhaValida) {
-
-                return responderJSON(res, 401, {
-                    sucesso: false,
-                    mensagem: "Email ou senha incorretos."
-                });
-            }
-
-
-
-            criarSessao(res, usuario.id);
-
-            return responderJSON(res, 200, {
-                sucesso: true,
-                mensagem: "Login realizado com sucesso!",
-
-                usuario: {
-                    id: usuario.id,
-                    nome: usuario.nome,
-                    email: usuario.email
-                }
-            });
+        if (usuarioAtendido) {
+            return;
         }
 
 
-        if (
-            req.method === "POST" &&
-            url.pathname === "/api/logout"
-        ) {
-
-            const token = lerCookie(req, COOKIE_SESSAO);
-
-            if (token) {
-                sessoes.delete(token);
-            }
-
-            res.setHeader(
-                "Set-Cookie",
-                `${COOKIE_SESSAO}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`
-            );
-
-            return responderJSON(res, 200, {
-                sucesso: true,
-                mensagem: "Logout realizado com sucesso!"
-            });
-        }
-
-
-        if (
-            req.method === "GET" &&
-            url.pathname === "/api/perfil"
-        ) {
-
-            const usuarioId = exigirLogin(req, res);
-
-            if (!usuarioId) return;
-
-            const [usuarios] = await pool.execute(
-                `SELECT id, nome, email, foto_perfil, criado_em
-                 FROM usuario
-                 WHERE id = ?`,
-                [usuarioId]
-            );
-
-            if (usuarios.length === 0) {
-
-                return responderJSON(res, 404, {
-                    sucesso: false,
-                    mensagem: "Usuário não encontrado."
-                });
-            }
-
-            return responderJSON(res, 200, {
-                sucesso: true,
-                usuario: usuarios[0]
-            });
-        }
-
-        if (
-            req.method === "PUT" &&
-            url.pathname === "/api/perfil"
-        ) {
-
-            const usuarioId = exigirLogin(req, res);
-
-            if (!usuarioId) return;
-
-            const { nome, email } = await receberJSON(req);
-
-            if (
-                typeof nome !== "string" ||
-                typeof email !== "string" ||
-                !nome.trim() ||
-                !email.trim()
-            ) {
-
-                return responderJSON(res, 400, {
-                    sucesso: false,
-                    mensagem: "Informe nome e email."
-                });
-            }
-
-            const nomeFinal = nome.trim();
-            const emailFinal = email.trim().toLowerCase();
-
-            if (
-                nomeFinal.length > 100 ||
-                emailFinal.length > 150 ||
-                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailFinal)
-            ) {
-
-                return responderJSON(res, 400, {
-                    sucesso: false,
-                    mensagem: "Nome ou email inválido."
-                });
-            }
-
-            await pool.execute(
-                `UPDATE usuario
-                 SET nome = ?, email = ?
-                 WHERE id = ?`,
-                [nomeFinal, emailFinal, usuarioId]
-            );
-
-            return responderJSON(res, 200, {
-                sucesso: true,
-                mensagem: "Perfil atualizado com sucesso!",
-
-                usuario: {
-                    id: usuarioId,
-                    nome: nomeFinal,
-                    email: emailFinal
-                }
-            });
-        }
-
+        // =====================================
+        // ROTAS DE ROUPAS
+        // =====================================
 
         if (
             req.method === "GET" &&
@@ -438,6 +59,10 @@ export async function routes(req, res) {
         }
 
 
+        // =====================================
+        // ROTAS DE LOOKS
+        // =====================================
+
         if (
             req.method === "GET" &&
             url.pathname === "/api/looks"
@@ -460,6 +85,11 @@ export async function routes(req, res) {
             });
         }
 
+
+        // =====================================
+        // ROTAS DE CATEGORIAS
+        // =====================================
+
         if (
             req.method === "GET" &&
             url.pathname === "/api/categorias"
@@ -472,6 +102,10 @@ export async function routes(req, res) {
         }
 
 
+        // =====================================
+        // ROTA NÃO ENCONTRADA
+        // =====================================
+
         return responderJSON(res, 404, {
             sucesso: false,
             mensagem: "Rota não encontrada."
@@ -479,10 +113,13 @@ export async function routes(req, res) {
 
     } catch (erro) {
 
-        console.error(erro);
+        console.error("Erro nas rotas:", erro);
 
-        if (res.writableEnded) return;
+        if (res.writableEnded) {
+            return;
+        }
 
+        // Erros de validação e tamanho do corpo
         if (erro.status === 400 || erro.status === 413) {
 
             return responderJSON(res, erro.status, {
@@ -491,14 +128,16 @@ export async function routes(req, res) {
             });
         }
 
+        // Registro duplicado no banco de dados
         if (erro.code === "ER_DUP_ENTRY") {
 
             return responderJSON(res, 409, {
                 sucesso: false,
-                mensagem: "Este email já está cadastrado."
+                mensagem: "Já existe um registro com esses dados."
             });
         }
 
+        // Erro interno
         return responderJSON(res, 500, {
             sucesso: false,
             mensagem: "Erro interno no servidor."

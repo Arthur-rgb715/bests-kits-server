@@ -1,0 +1,123 @@
+{
+    "clientName": "Thunder Client",
+    "collectionName": "bests kits api",
+    "collectionId": "d9d8f7c5-fa9d-4139-98f0-bbb9765a1efa",
+    "dateExported": "2026-12-08T23:26:09.930Z",
+    "version": "1.4",
+    "folders": [],
+    "requests": [
+        {
+            "_id": "c9ff3c2b-4fb9-4328-b5a5-4653dd569710",
+            "colId": "d9d8f7c5-fa9d-4139-98f0-bbb9765a1efa",
+            "containerId": "",
+            "name": "http://localhost:3000/api/users",
+            "url": "http://localhost:3000/api/profile",
+            "method": "GET",
+            "sortNum": 10000,
+            "created": "2026-12-08T22:51:57.979Z",
+            "modified": "2026-12-08T22:51:57.979Z",
+            "headers": [],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"email\": \"bart@gmail.com\",",
+                    "  \"password\": \"123456\"",
+                    "}"
+                ],
+                "form": []
+            }
+        },
+        {
+            "_id": "9121ed14-cea6-43e4-be41-39acfc017fc4",
+            "colId": "d9d8f7c5-fa9d-4139-98f0-bbb9765a1efa",
+            "containerId": "",
+            "name": "http://localhost:3000/api/clothes",
+            "url": "http://localhost:3000/api/clothes",
+            "method": "GET",
+            "sortNum": 20000,
+            "created": "2026-12-08T23:19:24.242Z",
+            "modified": "2026-12-08T23:19:24.242Z",
+            "headers": [],
+            "body": {
+                "type": "formdata",
+                "raw": [],
+                "form": [
+                    {
+                        "name": "user_id",
+                        "value": "3"
+                    },
+                    {
+                        "name": "category_id",
+                        "value": "3"
+                    },
+                    {
+                        "name": "name",
+                        "value": "White shoes"
+                    },
+                    {
+                        "name": "size",
+                        "value": "42"
+                    },
+                    {
+                        "name": "brand",
+                        "value": "Nike"
+                    },
+                    {
+                        "name": "description",
+                        "value": "Nike Air Force One White"
+                    }
+                ],
+                "files": [
+                    {
+                        "name": "image",
+                        "value": "c:\\Users\\pfamo\\Downloads\\tenis.webp"
+                    }
+                ]
+            }
+        },
+        {
+            "_id": "da657d2e-0b3c-4ca3-b168-96bbaadaf21a",
+            "colId": "d9d8f7c5-fa9d-4139-98f0-bbb9765a1efa",
+            "containerId": "",
+            "name": "http://localhost:3000/api/looks",
+            "url": "http://localhost:3000/api/looks",
+            "method": "GET",
+            "sortNum": 30000,
+            "created": "2026-12-08T23:23:43.411Z",
+            "modified": "2026-12-08T23:23:43.411Z",
+            "headers": [],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"clothesId\": 3",
+                    "}"
+                ],
+                "form": []
+            }
+        },
+        {
+            "_id": "acbfe024-3f9e-4937-9018-22e48fc956ee",
+            "colId": "d9d8f7c5-fa9d-4139-98f0-bbb9765a1efa",
+            "containerId": "",
+            "name": "http://localhost:3000/api/categories",
+            "url": "http://localhost:3000/api/categories/count",
+            "method": "GET",
+            "sortNum": 40000,
+            "created": "2026-12-08T23:25:12.898Z",
+            "modified": "2026-12-08T23:25:12.898Z",
+            "headers": [],
+            "body": {
+                "type": "json",
+                "raw": [
+                    "{",
+                    "  \"clothesId\": 3",
+                    "}"
+                ],
+                "form": []
+            }
+        }
+    ],
+    "ref": "t4zbhriG_JCr3f1QrAgGEoO4pKXmj5KcWY9i-O3XbzhPftaqqIAN6ZkLDnoGBQJExyfmu5-3Darr3PH6kf510g"
+}

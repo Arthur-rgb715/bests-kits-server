@@ -4,18 +4,13 @@ import { responderJSON } from "../utils/responder.js";
 import { receberMultipart } from "../utils/receberMultipart.js";
 import { receberJSON } from "../utils/receberJSON.js";
 import { exigirLogin } from "../middlewares/autenticacao.js";
-
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { mkdir, writeFile, unlink } from "node:fs/promises";
 
-// Pasta onde as imagens serão armazenadas
 const PASTA_UPLOAD = path.resolve("uploads/roupas");
 
 
-// =====================================
-// VALIDAR CAMPOS DA ROUPA
-// =====================================
 
 function validarRoupa(campos) {
 
@@ -34,19 +29,56 @@ function validarRoupa(campos) {
         throw erro;
     }
 
+    const marcaRecebida = campos.marca;
+
+        console.log(
+            "MARCA ANTES DA VALIDAÇÃO:",
+            JSON.stringify(marcaRecebida)
+        );
+
+        const marca = marcaRecebida?.trim() || null;
+
+        console.log(
+            "MARCA DEPOIS DA VALIDAÇÃO:",
+            JSON.stringify(marca)
+        );
+
+    let favorito = null;
+
+    if (campos.favorito !== undefined) {
+
+        if (
+            campos.favorito === "1" ||
+            campos.favorito === "true"
+        ) {
+            favorito = 1;
+
+        } else if (
+            campos.favorito === "0" ||
+            campos.favorito === "false"
+        ) {
+            favorito = 0;
+
+        } else {
+            const erro = new Error(
+                "O campo favorito deve ser 1, 0, true ou false."
+            );
+
+            erro.status = 400;
+            throw erro;
+        }
+    }
+
     return {
         nome,
         categoriaId,
         tamanho: campos.tamanho?.trim() || null,
-        marca: campos.marca?.trim() || null,
-        descricao: campos.descricao?.trim() || null
+        marca,
+        descricao: campos.descricao?.trim() || null,
+        favorito
     };
 }
 
-
-// =====================================
-// VALIDAR E SALVAR IMAGEM
-// =====================================
 
 async function salvarImagem(arquivo) {
 
@@ -56,7 +88,6 @@ async function salvarImagem(arquivo) {
 
     const buffer = arquivo.buffer;
 
-    // Verifica a assinatura real do arquivo
     let extensao;
 
     if (
@@ -70,7 +101,10 @@ async function salvarImagem(arquivo) {
     } else if (
         buffer.length >= 8 &&
         buffer.subarray(0, 8).equals(
-            Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+            Buffer.from([
+                0x89, 0x50, 0x4E, 0x47,
+                0x0D, 0x0A, 0x1A, 0x0A
+            ])
         )
     ) {
         extensao = ".png";
@@ -106,17 +140,12 @@ async function salvarImagem(arquivo) {
 }
 
 
-// =====================================
-// EXCLUIR IMAGEM DO SERVIDOR
-// =====================================
-
 async function excluirImagem(caminhoBanco) {
 
     if (!caminhoBanco) {
         return;
     }
 
-    // Utiliza somente o nome do arquivo para evitar caminhos externos
     const nomeArquivo = path.basename(caminhoBanco);
 
     const caminhoArquivo = path.join(
@@ -137,10 +166,6 @@ async function excluirImagem(caminhoBanco) {
 }
 
 
-// =====================================
-// VERIFICAR SE A CATEGORIA EXISTE
-// =====================================
-
 async function verificarCategoria(categoriaId) {
 
     const [categorias] = await pool.execute(
@@ -158,9 +183,34 @@ async function verificarCategoria(categoriaId) {
 }
 
 
-// =====================================
-// ROTAS DE ROUPAS
-// =====================================
+
+async function buscarRoupaAtualizada(roupaId, usuarioId) {
+
+    const [roupas] = await pool.execute(
+        `SELECT
+            r.id,
+            r.usuario_id,
+            r.categoria_id,
+            c.nome AS categoria,
+            r.nome,
+            r.tamanho,
+            r.marca,
+            r.descricao,
+            r.imagem,
+            r.favorito,
+            r.veses_usadas AS vezes_usadas
+        FROM roupas r
+        INNER JOIN categorias c
+            ON c.id = r.categoria_id
+        WHERE r.id = ?
+        AND r.usuario_id = ?`,
+        [roupaId, usuarioId]
+    );
+
+    return roupas[0] || null;
+}
+
+
 
 export async function roupasRoutes(req, res, url) {
 
@@ -176,10 +226,6 @@ export async function roupasRoutes(req, res, url) {
     }
 
 
-    // =====================================
-    // GET /api/roupas
-    // LISTAR ROUPAS
-    // =====================================
 
     if (
         req.method === "GET" &&
@@ -216,17 +262,15 @@ export async function roupasRoutes(req, res, url) {
     }
 
 
-    // =====================================
-    // POST /api/roupas
-    // CADASTRAR ROUPA
-    // =====================================
-
     if (
         req.method === "POST" &&
         url.pathname === "/api/roupas"
     ) {
 
         const { campos, arquivo } = await receberMultipart(req);
+        console.log("TODOS OS CAMPOS RECEBIDOS:", campos);
+        console.log("VALOR DE MARCA:", campos.marca);
+        console.log("CHAVES RECEBIDAS:", Object.keys(campos));
 
         const dados = validarRoupa(campos);
 
@@ -251,7 +295,7 @@ export async function roupasRoutes(req, res, url) {
                     imagem,
                     favorito,
                     veses_usadas
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, FALSE, 0)`,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
                 [
                     usuarioId,
                     dados.categoriaId,
@@ -259,20 +303,24 @@ export async function roupasRoutes(req, res, url) {
                     dados.tamanho,
                     dados.marca,
                     dados.descricao,
-                    caminhoImagem
+                    caminhoImagem,
+                    dados.favorito ?? 0
                 ]
+            );
+
+            const roupa = await buscarRoupaAtualizada(
+                resultado.insertId,
+                usuarioId
             );
 
             responderJSON(res, 201, {
                 sucesso: true,
                 mensagem: "Roupa cadastrada com sucesso.",
-                roupaId: resultado.insertId,
-                imagem: caminhoImagem
+                roupa
             });
 
         } catch (erro) {
 
-            // Se o cadastro falhar, remove a imagem salva
             if (caminhoImagem) {
                 await excluirImagem(caminhoImagem);
             }
@@ -284,14 +332,11 @@ export async function roupasRoutes(req, res, url) {
     }
 
 
-    // =====================================
-    // GET /api/roupas/:id
-    // BUSCAR UMA ROUPA
-    // =====================================
-
     const rotaRoupa = url.pathname.match(
         /^\/api\/roupas\/(\d+)$/
     );
+
+
 
     if (
         req.method === "GET" &&
@@ -300,28 +345,12 @@ export async function roupasRoutes(req, res, url) {
 
         const roupaId = Number(rotaRoupa[1]);
 
-        const [roupas] = await pool.execute(
-            `SELECT
-                r.id,
-                r.usuario_id,
-                r.categoria_id,
-                c.nome AS categoria,
-                r.nome,
-                r.tamanho,
-                r.marca,
-                r.descricao,
-                r.imagem,
-                r.favorito,
-                r.veses_usadas AS vezes_usadas
-            FROM roupas r
-            INNER JOIN categorias c
-                ON c.id = r.categoria_id
-            WHERE r.id = ?
-            AND r.usuario_id = ?`,
-            [roupaId, usuarioId]
+        const roupa = await buscarRoupaAtualizada(
+            roupaId,
+            usuarioId
         );
 
-        if (roupas.length === 0) {
+        if (!roupa) {
 
             responderJSON(res, 404, {
                 sucesso: false,
@@ -333,17 +362,12 @@ export async function roupasRoutes(req, res, url) {
 
         responderJSON(res, 200, {
             sucesso: true,
-            roupa: roupas[0]
+            roupa
         });
 
         return true;
     }
 
-
-    // =====================================
-    // PUT /api/roupas/:id
-    // ATUALIZAR ROUPA
-    // =====================================
 
     if (
         req.method === "PUT" &&
@@ -354,12 +378,18 @@ export async function roupasRoutes(req, res, url) {
 
         const { campos, arquivo } = await receberMultipart(req);
 
+        console.log("CAMPOS RECEBIDOS NO PUT:", campos);
+
+
         const dados = validarRoupa(campos);
+
+        console.log("DADOS VALIDADOS:", dados);
+        console.log("MARCA VALIDADA:", dados.marca);
 
         await verificarCategoria(dados.categoriaId);
 
         const [roupas] = await pool.execute(
-            `SELECT imagem
+            `SELECT imagem, favorito
             FROM roupas
             WHERE id = ?
             AND usuario_id = ?`,
@@ -379,6 +409,7 @@ export async function roupasRoutes(req, res, url) {
         const imagemAntiga = roupas[0].imagem;
 
         let novaImagem = null;
+        let atualizacaoConcluida = false;
 
         try {
 
@@ -388,6 +419,24 @@ export async function roupasRoutes(req, res, url) {
 
             const imagemFinal = novaImagem || imagemAntiga;
 
+            const favoritoFinal = dados.favorito;
+
+
+            const valoresSQL = [
+                dados.categoriaId,
+                dados.nome,
+                dados.tamanho,
+                dados.marca,
+                dados.descricao,
+                imagemFinal,
+                favoritoFinal,
+                roupaId,
+                usuarioId
+            ];
+
+            console.log("VALORES ENVIADOS AO MYSQL:", valoresSQL);
+
+
             await pool.execute(
                 `UPDATE roupas
                 SET
@@ -396,36 +445,35 @@ export async function roupasRoutes(req, res, url) {
                     tamanho = ?,
                     marca = ?,
                     descricao = ?,
-                    imagem = ?
+                    imagem = ?,
+                    favorito = COALESCE(?, favorito)
                 WHERE id = ?
                 AND usuario_id = ?`,
-                [
-                    dados.categoriaId,
-                    dados.nome,
-                    dados.tamanho,
-                    dados.marca,
-                    dados.descricao,
-                    imagemFinal,
-                    roupaId,
-                    usuarioId
-                ]
+                valoresSQL
             );
 
-            // Só exclui a imagem antiga depois de atualizar o banco
+            atualizacaoConcluida = true;
+
             if (novaImagem && imagemAntiga) {
                 await excluirImagem(imagemAntiga);
             }
 
+            const roupaAtualizada = await buscarRoupaAtualizada(
+                roupaId,
+                usuarioId
+            );
+
+            console.log("ROUPA APÓS UPDATE:", roupaAtualizada);
+
             responderJSON(res, 200, {
                 sucesso: true,
                 mensagem: "Roupa atualizada com sucesso.",
-                imagem: imagemFinal
+                roupa: roupaAtualizada
             });
 
         } catch (erro) {
 
-            // Se a atualização falhar, remove a imagem nova
-            if (novaImagem) {
+            if (novaImagem && !atualizacaoConcluida) {
                 await excluirImagem(novaImagem);
             }
 
@@ -436,10 +484,6 @@ export async function roupasRoutes(req, res, url) {
     }
 
 
-    // =====================================
-    // DELETE /api/roupas/:id
-    // EXCLUIR ROUPA
-    // =====================================
 
     if (
         req.method === "DELETE" &&
@@ -485,11 +529,6 @@ export async function roupasRoutes(req, res, url) {
         return true;
     }
 
-
-    // =====================================
-    // PATCH /api/roupas/:id/favorito
-    // MARCAR OU DESMARCAR FAVORITO
-    // =====================================
 
     const rotaFavorito = url.pathname.match(
         /^\/api\/roupas\/(\d+)\/favorito$/
@@ -548,6 +587,5 @@ export async function roupasRoutes(req, res, url) {
     }
 
 
-    // Nenhuma rota correspondente foi encontrada
     return false;
 }

@@ -5,6 +5,24 @@ export async function receberMultipart(req) {
 
     return new Promise((resolve, reject) => {
 
+        const contentType = req.headers["content-type"];
+
+        if (
+            !contentType ||
+            !contentType.includes("multipart/form-data") ||
+            !contentType.includes("boundary=")
+        ) {
+
+            const erro = new Error(
+                "Envie os dados utilizando multipart/form-data com boundary."
+            );
+
+            erro.status = 400;
+
+            reject(erro);
+            return;
+        }
+
         let busboy;
 
         try {
@@ -12,13 +30,15 @@ export async function receberMultipart(req) {
             busboy = Busboy({
                 headers: req.headers,
                 limits: {
-                    fileSize: 5 * 1024 * 1024, // 5 MB
+                    fileSize: 5 * 1024 * 1024,
                     files: 1,
                     fields: 10
                 }
             });
 
         } catch (erro) {
+
+            console.error("Erro original do Busboy:", erro);
 
             const erroFormato = new Error(
                 "Requisição multipart/form-data inválida."
@@ -35,9 +55,11 @@ export async function receberMultipart(req) {
         let erroRecebimento = null;
 
         busboy.on("field", (nome, valor) => {
+            const nomeCampo = nome.trim();
 
-            campos[nome] = valor;
+            console.log("Campo recebido:", nomeCampo, JSON.stringify(valor));
 
+            campos[nomeCampo] = valor;
         });
 
         busboy.on("file", (nome, stream, informacoes) => {
@@ -86,7 +108,9 @@ export async function receberMultipart(req) {
 
         });
 
-        busboy.on("error", reject);
+        busboy.on("error", (erro) => {
+            reject(erro);
+        });
 
         busboy.on("close", () => {
 
@@ -105,4 +129,5 @@ export async function receberMultipart(req) {
         req.pipe(busboy);
 
     });
+
 }

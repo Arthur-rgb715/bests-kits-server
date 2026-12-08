@@ -1,10 +1,7 @@
-
 import { pool } from "../database/db.js";
 import bcrypt from "bcrypt";
-
 import { responderJSON } from "../utils/responder.js";
 import { receberJSON } from "../utils/receberJSON.js";
-
 import {
     criarSessao,
     exigirLogin,

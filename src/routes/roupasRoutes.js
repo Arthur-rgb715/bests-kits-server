@@ -1,4 +1,3 @@
-
 import { pool } from "../database/db.js";
 import { responderJSON } from "../utils/responder.js";
 import { receberMultipart } from "../utils/receberMultipart.js";

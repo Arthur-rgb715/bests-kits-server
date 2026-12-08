@@ -1,49 +1,66 @@
-create database melhores_kits;
-use melhores_kits;
+CREATE DATABASE best_kits;
+USE best_kits;
 
-create table usuario(
-	id int not null auto_increment primary key,
-    nome varchar(100) not null,
-    email varchar(150) unique not null,
-    senha varchar(255) not null,
-    foto_perfil varchar(255) null,
-    criado_em timestamp default current_timestamp
-); 
-
-create table categorias(
-	id int not null auto_increment primary key,
-    nome varchar(50) not null unique,
-    icone varchar(50) null
+CREATE TABLE users (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    profile_photo VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-create table roupas(
-	id int not null auto_increment primary key,
-    usuario_id int not null,
-    categoria_id int not null,
-    nome varchar(100) not null,
-    tamanho varchar(10) null,
-    marca varchar(50) null,
-    descricao text null,
-    imagem varchar(255) null,
-    favorito boolean default false,
-    veses_usadas int default 0,
-    foreign key (usuario_id) references usuario(id) on delete cascade,
-    foreign key (categoria_id) references categorias(id)
-); 
-
-create table looks(
-	id int not null auto_increment primary key,
-    usuario_id int not null,
-    nome varchar(100) not null,
-    descricao text null,
-    criado_em timestamp default current_timestamp,
-    foreign key (usuario_id) references usuario(id) on delete cascade
+CREATE TABLE categories (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL UNIQUE,
+    icon VARCHAR(50) NULL
 );
 
-create table looks_roupas(
-	look_id int not null,
-    roupa_id int not null,
-    primary key (look_id, roupa_id),
-    foreign key (look_id) references looks(id),
-    foreign key (roupa_id) references roupas(id)
-); 
+CREATE TABLE clothes (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    category_id INT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    size VARCHAR(10) NULL,
+    brand VARCHAR(50) NULL,
+    description TEXT NULL,
+    image VARCHAR(255) NULL,
+    is_favorite BOOLEAN DEFAULT FALSE,
+    times_worn INT DEFAULT 0,
+
+    FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (category_id)
+        REFERENCES categories(id)
+);
+
+CREATE TABLE looks (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    description TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE look_clothes (
+    look_id INT NOT NULL,
+    clothes_id INT NOT NULL,
+
+    PRIMARY KEY (look_id, clothes_id),
+
+    FOREIGN KEY (look_id)
+        REFERENCES looks(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (clothes_id)
+        REFERENCES clothes(id)
+        ON DELETE CASCADE
+);
+
+

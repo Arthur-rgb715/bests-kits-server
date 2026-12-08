@@ -1,93 +1,106 @@
-import { pool } from "../database/db.js";
-import { responderJSON } from "../utils/responder.js";
-import { receberJSON } from "../utils/receberJSON.js";
-import { exigirLogin } from "../middlewares/autenticacao.js";
 
-async function buscarLook(lookId, usuarioId) {
+import { pool } from "../database/db.js";
+import { sendJSON } from "../utils/response.js";
+import { readJSON } from "../utils/readJSON.js";
+import { requireLogin } from "../middlewares/authentication.js";
+
+
+// FIND LOOK BY ID
+async function findLook(lookId, userId) {
 
     const [looks] = await pool.execute(
         `SELECT
             id,
-            usuario_id,
-            nome,
-            descricao,
-            criado_em
+            user_id,
+            name,
+            description,
+            created_at
         FROM looks
         WHERE id = ?
-        AND usuario_id = ?`,
-        [lookId, usuarioId]
+        AND user_id = ?`,
+        [lookId, userId]
     );
 
     return looks[0] || null;
 }
 
-function validarId(id) {
 
-    const numero = Number(id);
+// VALIDATE ID
+function validateId(id) {
 
-    if (!Number.isInteger(numero) || numero <= 0) {
-        const erro = new Error("Informe um ID válido.");
-        erro.status = 400;
-        throw erro;
+    const number = Number(id);
+
+    if (!Number.isInteger(number) || number <= 0) {
+        const error = new Error("Please provide a valid ID.");
+        error.status = 400;
+        throw error;
     }
 
-    return numero;
+    return number;
 }
 
-function validarLook(dados) {
 
-    const nome = dados.nome?.trim();
+// VALIDATE LOOK DATA
+function validateLook(data) {
 
-    if (!nome) {
-        const erro = new Error("O nome do look é obrigatório.");
-        erro.status = 400;
-        throw erro;
+    const name = data.name?.trim();
+
+    if (!name) {
+        const error = new Error("The look name is required.");
+        error.status = 400;
+        throw error;
     }
 
-    if (nome.length > 100) {
-        const erro = new Error(
-            "O nome do look deve ter no máximo 100 caracteres."
+    if (name.length > 100) {
+        const error = new Error(
+            "The look name must have a maximum of 100 characters."
         );
 
-        erro.status = 400;
-        throw erro;
+        error.status = 400;
+        throw error;
     }
 
-    let descricao = null;
+    let description = null;
 
-    if (dados.descricao !== undefined && dados.descricao !== null) {
+    if (data.description !== undefined && data.description !== null) {
 
-        if (typeof dados.descricao !== "string") {
-            const erro = new Error(
-                "A descrição deve ser um texto."
+        if (typeof data.description !== "string") {
+            const error = new Error(
+                "The description must be a text."
             );
 
-            erro.status = 400;
-            throw erro;
+            error.status = 400;
+            throw error;
         }
 
-        descricao = dados.descricao.trim() || null;
+        description = data.description.trim() || null;
     }
 
     return {
-        nome,
-        descricao
+        name,
+        description
     };
 }
 
 
+// LOOK ROUTES
 export async function looksRoutes(req, res, url) {
 
-    if (!url.pathname.startsWith("/api/looks")) {
+    if (
+        url.pathname !== "/api/looks" &&
+        !url.pathname.startsWith("/api/looks/")
+    ) {
         return false;
     }
 
-    const usuarioId = exigirLogin(req, res);
+    const userId = requireLogin(req, res);
 
-    if (!usuarioId) {
+    if (!userId) {
         return true;
     }
 
+
+    // GET ALL LOOKS
     if (
         req.method === "GET" &&
         url.pathname === "/api/looks"
@@ -96,27 +109,27 @@ export async function looksRoutes(req, res, url) {
         const [looks] = await pool.execute(
             `SELECT
                 l.id,
-                l.usuario_id,
-                l.nome,
-                l.descricao,
-                l.criado_em,
-                COUNT(lr.roupa_id) AS quantidade_roupas
+                l.user_id,
+                l.name,
+                l.description,
+                l.created_at,
+                COUNT(lc.clothes_id) AS clothes_count
             FROM looks l
-            LEFT JOIN looks_roupas lr
-                ON lr.look_id = l.id
-            WHERE l.usuario_id = ?
+            LEFT JOIN look_clothes lc
+                ON lc.look_id = l.id
+            WHERE l.user_id = ?
             GROUP BY
                 l.id,
-                l.usuario_id,
-                l.nome,
-                l.descricao,
-                l.criado_em
+                l.user_id,
+                l.name,
+                l.description,
+                l.created_at
             ORDER BY l.id DESC`,
-            [usuarioId]
+            [userId]
         );
 
-        responderJSON(res, 200, {
-            sucesso: true,
+        sendJSON(res, 200, {
+            success: true,
             looks
         });
 
@@ -124,37 +137,36 @@ export async function looksRoutes(req, res, url) {
     }
 
 
-
+    // CREATE LOOK
     if (
         req.method === "POST" &&
         url.pathname === "/api/looks"
     ) {
 
-        const dadosRecebidos = await receberJSON(req);
+        const receivedData = await readJSON(req);
+        const data = validateLook(receivedData);
 
-        const dados = validarLook(dadosRecebidos);
-
-        const [resultado] = await pool.execute(
+        const [result] = await pool.execute(
             `INSERT INTO looks (
-                usuario_id,
-                nome,
-                descricao
+                user_id,
+                name,
+                description
             ) VALUES (?, ?, ?)`,
             [
-                usuarioId,
-                dados.nome,
-                dados.descricao
+                userId,
+                data.name,
+                data.description
             ]
         );
 
-        const look = await buscarLook(
-            resultado.insertId,
-            usuarioId
+        const look = await findLook(
+            result.insertId,
+            userId
         );
 
-        responderJSON(res, 201, {
-            sucesso: true,
-            mensagem: "Look cadastrado com sucesso.",
+        sendJSON(res, 201, {
+            success: true,
+            message: "Look created successfully.",
             look
         });
 
@@ -162,320 +174,270 @@ export async function looksRoutes(req, res, url) {
     }
 
 
-    const rotaRoupasLook = url.pathname.match(
-        /^\/api\/looks\/(\d+)\/roupas$/
+    // GET LOOK CLOTHES
+    // ADD CLOTHING TO LOOK
+    const clothesByLookRoute = url.pathname.match(
+        /^\/api\/looks\/(\d+)\/clothes$/
     );
 
-    if (
-        req.method === "GET" &&
-        rotaRoupasLook
-    ) {
+    if (clothesByLookRoute) {
 
-        const lookId = validarId(rotaRoupasLook[1]);
+        const lookId = validateId(clothesByLookRoute[1]);
 
-        const look = await buscarLook(
+        const look = await findLook(
             lookId,
-            usuarioId
+            userId
         );
 
         if (!look) {
-            responderJSON(res, 404, {
-                sucesso: false,
-                mensagem: "Look não encontrado."
+            sendJSON(res, 404, {
+                success: false,
+                message: "Look not found."
             });
 
             return true;
         }
 
-        const [roupas] = await pool.execute(
-            `SELECT
-                r.id,
-                r.usuario_id,
-                r.categoria_id,
-                c.nome AS categoria,
-                r.nome,
-                r.tamanho,
-                r.marca,
-                r.descricao,
-                r.imagem,
-                r.favorito,
-                r.veses_usadas AS vezes_usadas
-            FROM looks_roupas lr
-            INNER JOIN roupas r
-                ON r.id = lr.roupa_id
-            INNER JOIN categorias c
-                ON c.id = r.categoria_id
-            WHERE lr.look_id = ?
-            AND r.usuario_id = ?
-            ORDER BY r.id DESC`,
-            [
-                lookId,
-                usuarioId
-            ]
-        );
 
-        responderJSON(res, 200, {
-            sucesso: true,
-            look,
-            roupas
-        });
+        // GET CLOTHES BY LOOK
+        if (req.method === "GET") {
 
-        return true;
+            const [clothes] = await pool.execute(
+                `SELECT
+                    cl.id,
+                    cl.user_id,
+                    cl.category_id,
+                    c.name AS category_name,
+                    cl.name,
+                    cl.size,
+                    cl.brand,
+                    cl.description,
+                    cl.image,
+                    cl.is_favorite,
+                    cl.times_worn
+                FROM look_clothes lc
+                INNER JOIN clothes cl
+                    ON cl.id = lc.clothes_id
+                INNER JOIN categories c
+                    ON c.id = cl.category_id
+                WHERE lc.look_id = ?
+                AND cl.user_id = ?
+                ORDER BY cl.id DESC`,
+                [
+                    lookId,
+                    userId
+                ]
+            );
+
+            sendJSON(res, 200, {
+                success: true,
+                look,
+                count: clothes.length,
+                clothes
+            });
+
+            return true;
+        }
+
+
+        // ADD CLOTHING TO LOOK
+        if (req.method === "POST") {
+
+            const data = await readJSON(req);
+            const clothesId = validateId(data.clothesId);
+
+            const [clothes] = await pool.execute(
+                `SELECT id
+                 FROM clothes
+                 WHERE id = ?
+                 AND user_id = ?`,
+                [
+                    clothesId,
+                    userId
+                ]
+            );
+
+            if (clothes.length === 0) {
+                sendJSON(res, 404, {
+                    success: false,
+                    message: "Clothing item not found."
+                });
+
+                return true;
+            }
+
+            await pool.execute(
+                `INSERT INTO look_clothes (
+                    look_id,
+                    clothes_id
+                ) VALUES (?, ?)`,
+                [
+                    lookId,
+                    clothesId
+                ]
+            );
+
+            sendJSON(res, 201, {
+                success: true,
+                message: "Clothing item added to the look successfully."
+            });
+
+            return true;
+        }
+
+        return false;
     }
 
 
-
-    if (
-        req.method === "POST" &&
-        rotaRoupasLook
-    ) {
-
-        const lookId = validarId(rotaRoupasLook[1]);
-
-        const dados = await receberJSON(req);
-
-        const roupaId = validarId(dados.roupa_id);
-
-        const look = await buscarLook(
-            lookId,
-            usuarioId
-        );
-
-        if (!look) {
-            responderJSON(res, 404, {
-                sucesso: false,
-                mensagem: "Look não encontrado."
-            });
-
-            return true;
-        }
-
-        const [roupas] = await pool.execute(
-            `SELECT id
-             FROM roupas
-             WHERE id = ?
-             AND usuario_id = ?`,
-            [
-                roupaId,
-                usuarioId
-            ]
-        );
-
-        if (roupas.length === 0) {
-            responderJSON(res, 404, {
-                sucesso: false,
-                mensagem: "Roupa não encontrada."
-            });
-
-            return true;
-        }
-
-        await pool.execute(
-            `INSERT INTO looks_roupas (
-                look_id,
-                roupa_id
-            ) VALUES (?, ?)`,
-            [
-                lookId,
-                roupaId
-            ]
-        );
-
-        responderJSON(res, 201, {
-            sucesso: true,
-            mensagem: "Roupa adicionada ao look com sucesso."
-        });
-
-        return true;
-    }
-
-
-    const rotaRoupaLook = url.pathname.match(
-        /^\/api\/looks\/(\d+)\/roupas\/(\d+)$/
+    // REMOVE CLOTHING FROM LOOK
+    const clothesLookRoute = url.pathname.match(
+        /^\/api\/looks\/(\d+)\/clothes\/(\d+)$/
     );
 
     if (
         req.method === "DELETE" &&
-        rotaRoupaLook
+        clothesLookRoute
     ) {
 
-        const lookId = validarId(rotaRoupaLook[1]);
-        const roupaId = validarId(rotaRoupaLook[2]);
+        const lookId = validateId(clothesLookRoute[1]);
+        const clothesId = validateId(clothesLookRoute[2]);
 
-        const look = await buscarLook(
+        const look = await findLook(
             lookId,
-            usuarioId
+            userId
         );
 
         if (!look) {
-            responderJSON(res, 404, {
-                sucesso: false,
-                mensagem: "Look não encontrado."
+            sendJSON(res, 404, {
+                success: false,
+                message: "Look not found."
             });
 
             return true;
         }
 
-        const [resultado] = await pool.execute(
-            `DELETE FROM looks_roupas
+        const [result] = await pool.execute(
+            `DELETE FROM look_clothes
              WHERE look_id = ?
-             AND roupa_id = ?`,
+             AND clothes_id = ?`,
             [
                 lookId,
-                roupaId
+                clothesId
             ]
         );
 
-        if (resultado.affectedRows === 0) {
-            responderJSON(res, 404, {
-                sucesso: false,
-                mensagem: "Essa roupa não está associada ao look."
+        if (result.affectedRows === 0) {
+            sendJSON(res, 404, {
+                success: false,
+                message: "This clothing item is not associated with the look."
             });
 
             return true;
         }
 
-        responderJSON(res, 200, {
-            sucesso: true,
-            mensagem: "Roupa removida do look com sucesso."
+        sendJSON(res, 200, {
+            success: true,
+            message: "Clothing item removed from the look successfully."
         });
 
         return true;
     }
 
 
-    const rotaLook = url.pathname.match(
+    // GET LOOK BY ID
+    // UPDATE LOOK
+    // DELETE LOOK
+    const lookRoute = url.pathname.match(
         /^\/api\/looks\/(\d+)$/
     );
 
-    if (
-        req.method === "GET" &&
-        rotaLook
-    ) {
+    if (lookRoute) {
 
-        const lookId = validarId(rotaLook[1]);
+        const lookId = validateId(lookRoute[1]);
 
-        const look = await buscarLook(
+        const look = await findLook(
             lookId,
-            usuarioId
+            userId
         );
 
         if (!look) {
-            responderJSON(res, 404, {
-                sucesso: false,
-                mensagem: "Look não encontrado."
+            sendJSON(res, 404, {
+                success: false,
+                message: "Look not found."
             });
 
             return true;
         }
 
-        responderJSON(res, 200, {
-            sucesso: true,
-            look
-        });
 
-        return true;
-    }
+        // GET LOOK BY ID
+        if (req.method === "GET") {
 
-
-    if (
-        req.method === "PUT" &&
-        rotaLook
-    ) {
-
-        const lookId = validarId(rotaLook[1]);
-
-        const lookExistente = await buscarLook(
-            lookId,
-            usuarioId
-        );
-
-        if (!lookExistente) {
-            responderJSON(res, 404, {
-                sucesso: false,
-                mensagem: "Look não encontrado."
+            sendJSON(res, 200, {
+                success: true,
+                look
             });
 
             return true;
         }
 
-        const dadosRecebidos = await receberJSON(req);
 
-        const dados = validarLook(dadosRecebidos);
+        // UPDATE LOOK
+        if (req.method === "PUT") {
 
-        await pool.execute(
-            `UPDATE looks
-             SET nome = ?,
-                 descricao = ?
-             WHERE id = ?
-             AND usuario_id = ?`,
-            [
-                dados.nome,
-                dados.descricao,
+            const receivedData = await readJSON(req);
+            const data = validateLook(receivedData);
+
+            await pool.execute(
+                `UPDATE looks
+                 SET name = ?,
+                     description = ?
+                 WHERE id = ?
+                 AND user_id = ?`,
+                [
+                    data.name,
+                    data.description,
+                    lookId,
+                    userId
+                ]
+            );
+
+            const updatedLook = await findLook(
                 lookId,
-                usuarioId
-            ]
-        );
+                userId
+            );
 
-        const lookAtualizado = await buscarLook(
-            lookId,
-            usuarioId
-        );
-
-        responderJSON(res, 200, {
-            sucesso: true,
-            mensagem: "Look atualizado com sucesso.",
-            look: lookAtualizado
-        });
-
-        return true;
-    }
-
-    if (
-        req.method === "DELETE" &&
-        rotaLook
-    ) {
-
-        const lookId = validarId(rotaLook[1]);
-
-        const look = await buscarLook(
-            lookId,
-            usuarioId
-        );
-
-        if (!look) {
-            responderJSON(res, 404, {
-                sucesso: false,
-                mensagem: "Look não encontrado."
+            sendJSON(res, 200, {
+                success: true,
+                message: "Look updated successfully.",
+                look: updatedLook
             });
 
             return true;
         }
 
-        await pool.execute(
-            `DELETE FROM looks_roupas
-             WHERE look_id = ?`,
-            [lookId]
-        );
 
-        await pool.execute(
-            `DELETE FROM looks
-             WHERE id = ?
-             AND usuario_id = ?`,
-            [
-                lookId,
-                usuarioId
-            ]
-        );
+        // DELETE LOOK
+        if (req.method === "DELETE") {
 
-        responderJSON(res, 200, {
-            sucesso: true,
-            mensagem: "Look excluído com sucesso."
-        });
+            await pool.execute(
+                `DELETE FROM looks
+                 WHERE id = ?
+                 AND user_id = ?`,
+                [
+                    lookId,
+                    userId
+                ]
+            );
 
-        return true;
+            sendJSON(res, 200, {
+                success: true,
+                message: "Look deleted successfully."
+            });
+
+            return true;
+        }
     }
-
 
     return false;
 }

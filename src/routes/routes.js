@@ -1,10 +1,10 @@
 
-import { usuarioRoutes } from "./usuarioRoutes.js";
-import { roupasRoutes } from "./roupasRoutes.js";
+import { userRoutes } from "./userRoutes.js";
+import { clothesRoutes } from "./clothesRoutes.js";
 import { looksRoutes } from "./looksRoutes.js";
-import { categoriasRoutes } from "./categoriaRoutes.js";
+import { categoriesRoutes } from "./categoryRoutes.js";
 
-import { responderJSON } from "../utils/responder.js";
+import { sendJSON } from "../utils/response.js";
 
 export async function routes(req, res) {
 
@@ -15,60 +15,71 @@ export async function routes(req, res) {
 
     try {
 
-        const usuarioAtendido = await usuarioRoutes(req, res, url);
+        // USER ROUTES
+        const userHandled = await userRoutes(req, res, url);
 
-        if (usuarioAtendido) {
+        if (userHandled) {
             return;
         }
 
-        const roupasAtendidas = await roupasRoutes(req, res, url);
 
-        if (roupasAtendidas) {
+        // CLOTHING ROUTES
+        const clothesHandled = await clothesRoutes(req, res, url);
+
+        if (clothesHandled) {
             return;
         }
 
-        const looksAtendidos = await looksRoutes(req, res, url);
 
-        if (looksAtendidos) {
+        // LOOK ROUTES
+        const looksHandled = await looksRoutes(req, res, url);
+
+        if (looksHandled) {
             return;
         }
 
-        const categoriasAtendidas = await categoriasRoutes(req, res, url);
 
-        if (categoriasAtendidas) {
+        // CATEGORY ROUTES
+        const categoriesHandled = await categoriesRoutes(req, res, url);
+
+        if (categoriesHandled) {
             return;
         }
 
-        return responderJSON(res, 404, {
-            sucesso: false,
-            mensagem: "Rota não encontrada."
+
+        // ROUTE NOT FOUND
+        return sendJSON(res, 404, {
+            success: false,
+            message: "Route not found."
         });
 
-    } catch (erro) {
+    } catch (error) {
 
-        console.error("Erro nas rotas:", erro);
+        console.error("Route error:", error);
 
         if (res.writableEnded) {
             return;
         }
 
-        if (erro.status === 400 || erro.status === 413) {
-            return responderJSON(res, erro.status, {
-                sucesso: false,
-                mensagem: erro.message
+        if (error.status === 400 || error.status === 413) {
+
+            return sendJSON(res, error.status, {
+                success: false,
+                message: error.message
             });
         }
 
-        if (erro.code === "ER_DUP_ENTRY") {
-            return responderJSON(res, 409, {
-                sucesso: false,
-                mensagem: "Já existe um registro com esses dados."
+        if (error.code === "ER_DUP_ENTRY") {
+
+            return sendJSON(res, 409, {
+                success: false,
+                message: "A record with this information already exists."
             });
         }
 
-        return responderJSON(res, 500, {
-            sucesso: false,
-            mensagem: "Erro interno no servidor."
+        return sendJSON(res, 500, {
+            success: false,
+            message: "Internal server error."
         });
     }
 }

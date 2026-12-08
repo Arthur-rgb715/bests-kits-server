@@ -1,6 +1,8 @@
+
 import { usuarioRoutes } from "./usuarioRoutes.js";
 import { roupasRoutes } from "./roupasRoutes.js";
 import { looksRoutes } from "./looksRoutes.js";
+import { categoriasRoutes } from "./categoriaRoutes.js";
 
 import { responderJSON } from "../utils/responder.js";
 
@@ -31,14 +33,10 @@ export async function routes(req, res) {
             return;
         }
 
-        if (
-            req.method === "GET" &&
-            url.pathname === "/api/categorias"
-        ) {
-            return responderJSON(res, 501, {
-                sucesso: false,
-                mensagem: "Listagem de categorias ainda não implementada."
-            });
+        const categoriasAtendidas = await categoriasRoutes(req, res, url);
+
+        if (categoriasAtendidas) {
+            return;
         }
 
         return responderJSON(res, 404, {

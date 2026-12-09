@@ -74,7 +74,7 @@ The database structure is represented by the following diagrams:
 
 **MER (Entity-Relationship Model)**
 
-![MER](docs/diagrams/mer.png)
+![MER](docs/diagrams/MER.png)
 
 **DER (Entity-Relationship Diagram)**
 

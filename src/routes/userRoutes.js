@@ -13,7 +13,6 @@ import {
 
 export async function userRoutes(req, res, url) {
 
-    // REGISTER USER
     if (
         req.method === "POST" &&
         url.pathname === "/api/users"
@@ -117,8 +116,6 @@ export async function userRoutes(req, res, url) {
         return true;
     }
 
-
-    // USER LOGIN
     if (
         req.method === "POST" &&
         url.pathname === "/api/login"
@@ -189,8 +186,6 @@ export async function userRoutes(req, res, url) {
         return true;
     }
 
-
-    // USER LOGOUT
     if (
         req.method === "POST" &&
         url.pathname === "/api/logout"
@@ -201,8 +196,6 @@ export async function userRoutes(req, res, url) {
         return true;
     }
 
-
-    // GET USER PROFILE
     if (
         req.method === "GET" &&
         url.pathname === "/api/profile"
@@ -243,8 +236,6 @@ export async function userRoutes(req, res, url) {
         return true;
     }
 
-
-    // UPDATE USER PROFILE
     if (
         req.method === "PUT" &&
         url.pathname === "/api/profile"

@@ -1,12 +1,8 @@
-
-
 import { pool } from "../database/db.js";
 import { sendJSON } from "../utils/response.js";
 import { requireLogin } from "../middlewares/authentication.js";
 
 export async function categoriesRoutes(req, res, url) {
-
-    // GET ALL CATEGORIES
     if (
         req.method === "GET" &&
         url.pathname === "/api/categories"
@@ -31,7 +27,6 @@ export async function categoriesRoutes(req, res, url) {
     }
 
 
-    // GET USER CATEGORIES
     if (
         req.method === "GET" &&
         url.pathname === "/api/categories/my"
@@ -65,7 +60,6 @@ export async function categoriesRoutes(req, res, url) {
     }
 
 
-    // GET CATEGORY CLOTHING COUNT
     if (
         req.method === "GET" &&
         url.pathname === "/api/categories/count"
@@ -104,7 +98,6 @@ export async function categoriesRoutes(req, res, url) {
     }
 
 
-    // GET CLOTHES BY CATEGORY ID
     const clothesByCategoryRoute = url.pathname.match(
         /^\/api\/categories\/(\d+)\/clothes$/
     );
@@ -175,7 +168,6 @@ export async function categoriesRoutes(req, res, url) {
     }
 
 
-    // GET CATEGORY BY ID
     const categoryRoute = url.pathname.match(
         /^\/api\/categories\/(\d+)$/
     );

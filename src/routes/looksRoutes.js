@@ -1,11 +1,8 @@
-
 import { pool } from "../database/db.js";
 import { sendJSON } from "../utils/response.js";
 import { readJSON } from "../utils/readJSON.js";
 import { requireLogin } from "../middlewares/authentication.js";
 
-
-// FIND LOOK BY ID
 async function findLook(lookId, userId) {
 
     const [looks] = await pool.execute(
@@ -24,8 +21,6 @@ async function findLook(lookId, userId) {
     return looks[0] || null;
 }
 
-
-// VALIDATE ID
 function validateId(id) {
 
     const number = Number(id);
@@ -39,8 +34,6 @@ function validateId(id) {
     return number;
 }
 
-
-// VALIDATE LOOK DATA
 function validateLook(data) {
 
     const name = data.name?.trim();
@@ -82,8 +75,6 @@ function validateLook(data) {
     };
 }
 
-
-// LOOK ROUTES
 export async function looksRoutes(req, res, url) {
 
     if (
@@ -99,8 +90,6 @@ export async function looksRoutes(req, res, url) {
         return true;
     }
 
-
-    // GET ALL LOOKS
     if (
         req.method === "GET" &&
         url.pathname === "/api/looks"
@@ -136,8 +125,6 @@ export async function looksRoutes(req, res, url) {
         return true;
     }
 
-
-    // CREATE LOOK
     if (
         req.method === "POST" &&
         url.pathname === "/api/looks"
@@ -173,9 +160,6 @@ export async function looksRoutes(req, res, url) {
         return true;
     }
 
-
-    // GET LOOK CLOTHES
-    // ADD CLOTHING TO LOOK
     const clothesByLookRoute = url.pathname.match(
         /^\/api\/looks\/(\d+)\/clothes$/
     );
@@ -198,8 +182,6 @@ export async function looksRoutes(req, res, url) {
             return true;
         }
 
-
-        // GET CLOTHES BY LOOK
         if (req.method === "GET") {
 
             const [clothes] = await pool.execute(
@@ -239,8 +221,6 @@ export async function looksRoutes(req, res, url) {
             return true;
         }
 
-
-        // ADD CLOTHING TO LOOK
         if (req.method === "POST") {
 
             const data = await readJSON(req);
@@ -288,8 +268,6 @@ export async function looksRoutes(req, res, url) {
         return false;
     }
 
-
-    // REMOVE CLOTHING FROM LOOK
     const clothesLookRoute = url.pathname.match(
         /^\/api\/looks\/(\d+)\/clothes\/(\d+)$/
     );
@@ -343,10 +321,6 @@ export async function looksRoutes(req, res, url) {
         return true;
     }
 
-
-    // GET LOOK BY ID
-    // UPDATE LOOK
-    // DELETE LOOK
     const lookRoute = url.pathname.match(
         /^\/api\/looks\/(\d+)$/
     );
@@ -369,8 +343,6 @@ export async function looksRoutes(req, res, url) {
             return true;
         }
 
-
-        // GET LOOK BY ID
         if (req.method === "GET") {
 
             sendJSON(res, 200, {
@@ -381,8 +353,6 @@ export async function looksRoutes(req, res, url) {
             return true;
         }
 
-
-        // UPDATE LOOK
         if (req.method === "PUT") {
 
             const receivedData = await readJSON(req);
@@ -416,8 +386,6 @@ export async function looksRoutes(req, res, url) {
             return true;
         }
 
-
-        // DELETE LOOK
         if (req.method === "DELETE") {
 
             await pool.execute(

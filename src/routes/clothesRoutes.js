@@ -1,4 +1,3 @@
-
 import { pool } from "../database/db.js";
 import { sendJSON } from "../utils/response.js";
 import { readMultipart } from "../utils/readMultipart.js";
@@ -12,7 +11,6 @@ import { mkdir, writeFile, unlink } from "node:fs/promises";
 const UPLOAD_FOLDER = path.resolve("uploads/clothes");
 
 
-// VALIDATE CLOTHING DATA
 function validateClothing(fields = {}) {
 
     const name = fields.name?.trim();
@@ -84,8 +82,6 @@ function validateClothing(fields = {}) {
     };
 }
 
-
-// SAVE IMAGE
 async function saveImage(file) {
 
     if (!file || !file.buffer?.length) {
@@ -105,7 +101,6 @@ async function saveImage(file) {
     ) {
         extension = ".jpg";
 
-    // PNG
     } else if (
         buffer.length >= 8 &&
         buffer.subarray(0, 8).equals(
@@ -117,7 +112,6 @@ async function saveImage(file) {
     ) {
         extension = ".png";
 
-    // WEBP
     } else if (
         buffer.length >= 12 &&
         buffer.toString("ascii", 0, 4) === "RIFF" &&
@@ -149,7 +143,6 @@ async function saveImage(file) {
 }
 
 
-// DELETE IMAGE
 async function deleteImage(databasePath) {
 
     if (!databasePath) {
@@ -176,7 +169,6 @@ async function deleteImage(databasePath) {
 }
 
 
-// VERIFY CATEGORY
 async function verifyCategory(categoryId) {
 
     const [categories] = await pool.execute(
@@ -194,7 +186,6 @@ async function verifyCategory(categoryId) {
 }
 
 
-// FIND CLOTHING BY ID
 async function findClothingById(clothingId, userId) {
 
     const [clothes] = await pool.execute(
@@ -221,8 +212,6 @@ async function findClothingById(clothingId, userId) {
     return clothes[0] || null;
 }
 
-
-// CLOTHING ROUTES
 export async function clothesRoutes(req, res, url) {
 
     if (!url.pathname.startsWith("/api/clothes")) {
@@ -234,9 +223,6 @@ export async function clothesRoutes(req, res, url) {
     if (!userId) {
         return true;
     }
-
-
-    // GET ALL CLOTHES
     if (
         req.method === "GET" &&
         url.pathname === "/api/clothes"
@@ -271,8 +257,6 @@ export async function clothesRoutes(req, res, url) {
         return true;
     }
 
-
-    // CREATE CLOTHING
     if (
         req.method === "POST" &&
         url.pathname === "/api/clothes"
@@ -344,8 +328,6 @@ export async function clothesRoutes(req, res, url) {
         /^\/api\/clothes\/(\d+)$/
     );
 
-
-    // GET CLOTHING BY ID
     if (
         req.method === "GET" &&
         clothingRoute
@@ -376,8 +358,6 @@ export async function clothesRoutes(req, res, url) {
         return true;
     }
 
-
-    // UPDATE CLOTHING
     if (
         req.method === "PUT" &&
         clothingRoute
@@ -478,8 +458,6 @@ export async function clothesRoutes(req, res, url) {
         return true;
     }
 
-
-    // DELETE CLOTHING
     if (
         req.method === "DELETE" &&
         clothingRoute
@@ -524,8 +502,6 @@ export async function clothesRoutes(req, res, url) {
         return true;
     }
 
-
-    // UPDATE FAVORITE STATUS
     const favoriteRoute = url.pathname.match(
         /^\/api\/clothes\/(\d+)\/favorite$/
     );

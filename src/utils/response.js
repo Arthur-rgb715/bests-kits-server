@@ -1,4 +1,3 @@
-
 export function sendJSON(res, status, data) {
 
     res.writeHead(status, {
